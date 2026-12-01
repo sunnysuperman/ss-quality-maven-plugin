@@ -9,12 +9,12 @@
         <ss.quality.ecj.preferences>${project.basedir}/assets/quality/eclipse-compiler.properties</ss.quality.ecj.preferences>
         <rewrite.configLocation>${maven.multiModuleProjectDirectory}/rewrite.yml</rewrite.configLocation>
         <ss.quality.rewrite.preferences>${rewrite.configLocation}</ss.quality.rewrite.preferences>
-        <ss.quality.rewrite.preferences.checkstyle>${project.build.directory}/ss-codestyle/checkstyle.xml</ss.quality.rewrite.preferences.checkstyle>
-        <ss.quality.checkstyle.preferences>ss-codestyle/checkstyle.xml</ss.quality.checkstyle.preferences>
-        <ss.quality.pmd.preferences>ss-codestyle/pmd/ruleset.xml</ss.quality.pmd.preferences>
-        <ss.quality.spotless.preferences>ss-codestyle/format/eclipse-java-style-buildin.xml</ss.quality.spotless.preferences>
-        <ss.quality.spotless.preferences.xml>ss-codestyle/format/eclipse-xml.prefs</ss.quality.spotless.preferences.xml>
-        <ss.quality.spotless.preferences.json>ss-codestyle/format/eclipse-json.prefs</ss.quality.spotless.preferences.json>
+        <ss.quality.rewrite.preferences.checkstyle>${project.build.directory}/ss-quality/checkstyle.xml</ss.quality.rewrite.preferences.checkstyle>
+        <ss.quality.checkstyle.preferences>ss-quality/checkstyle.xml</ss.quality.checkstyle.preferences>
+        <ss.quality.pmd.preferences>ss-quality/pmd/ruleset.xml</ss.quality.pmd.preferences>
+        <ss.quality.spotless.preferences>ss-quality/format/eclipse-java-style-buildin.xml</ss.quality.spotless.preferences>
+        <ss.quality.spotless.preferences.xml>ss-quality/format/eclipse-xml.prefs</ss.quality.spotless.preferences.xml>
+        <ss.quality.spotless.preferences.json>ss-quality/format/eclipse-json.prefs</ss.quality.spotless.preferences.json>
         <ss.quality.sonar.preferences>${maven.multiModuleProjectDirectory}/assets/quality/sonar/project.properties</ss.quality.sonar.preferences>
         <ss.quality.sonar.preferences.local>${maven.multiModuleProjectDirectory}/assets/quality/sonar/sonar-local.properties</ss.quality.sonar.preferences.local>
         <properties-maven-plugin.version>1.3.1</properties-maven-plugin.version>
@@ -25,12 +25,11 @@
         <maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
         <rewrite-maven-plugin.version>6.46.1</rewrite-maven-plugin.version>
         <rewrite-static-analysis.version>2.40.0</rewrite-static-analysis.version>
-        <checkstyle.version>14.3.0</checkstyle.version>
-        <ss-codestyle.version>1.2</ss-codestyle.version>
+        <checkstyle.version>12.3.1</checkstyle.version>
+        <checkstyle.java21.version>14.3.0</checkstyle.java21.version>
         <sonar.java.source>${ss.quality.java.release}</sonar.java.source>
         <sonar.sourceEncoding>${project.build.sourceEncoding}</sonar.sourceEncoding>
         <sonar.qualitygate.wait>true</sonar.qualitygate.wait>
-        <sonar.scanner.skipJreProvisioning>true</sonar.scanner.skipJreProvisioning>
     </properties>
     <profiles>
         <profile>
@@ -144,8 +143,9 @@
                                             <arg value="-parameters" />
                                             <arg
                                                 value="-failOnWarning" />
-                                            <arg
-                                                value="-info:+warningToken" />
+                                            <arg value="-warn:+allOver-ann" />
+                                            <arg value="-warn:-serial" />
+                                            <arg value="-info:+warningToken" />
                                             <arg
                                                 if:set="ecj.has.preferences"
                                                 value="-properties" />
@@ -191,11 +191,11 @@
                                     <artifactItems>
                                         <artifactItem>
                                             <groupId>com.sunnysuperman</groupId>
-                                            <artifactId>ss-codestyle</artifactId>
-                                            <version>${ss-codestyle.version}</version>
+                                            <artifactId>ss-quality-maven-plugin</artifactId>
+                                            <version>${ss.quality.plugin.version}</version>
                                         </artifactItem>
                                     </artifactItems>
-                                    <includes>ss-codestyle/checkstyle.xml</includes>
+                                    <includes>ss-quality/checkstyle.xml</includes>
                                     <outputDirectory>${project.build.directory}</outputDirectory>
                                 </configuration>
                             </execution>
@@ -213,8 +213,8 @@
                             </dependency>
                             <dependency>
                                 <groupId>com.sunnysuperman</groupId>
-                                <artifactId>ss-codestyle</artifactId>
-                                <version>${ss-codestyle.version}</version>
+                                <artifactId>ss-quality-maven-plugin</artifactId>
+                                <version>${ss.quality.plugin.version}</version>
                             </dependency>
                         </dependencies>
                         <configuration>
@@ -222,7 +222,7 @@
                             <checkstyleConfigFile>${ss.quality.rewrite.preferences.checkstyle}</checkstyleConfigFile>
                             <runPerSubmodule>true</runPerSubmodule>
                             <activeRecipes>
-                                <recipe>com.sunnysuperman.codestyle.FixViolations</recipe>
+                                <recipe>com.sunnysuperman.quality.FixViolations</recipe>
                             </activeRecipes>
                         </configuration>
                         <executions>
@@ -254,8 +254,8 @@
                             </dependency>
                             <dependency>
                                 <groupId>com.sunnysuperman</groupId>
-                                <artifactId>ss-codestyle</artifactId>
-                                <version>${ss-codestyle.version}</version>
+                                <artifactId>ss-quality-maven-plugin</artifactId>
+                                <version>${ss.quality.plugin.version}</version>
                             </dependency>
                         </dependencies>
                         <configuration>
@@ -294,8 +294,8 @@
                         <dependencies>
                             <dependency>
                                 <groupId>com.sunnysuperman</groupId>
-                                <artifactId>ss-codestyle</artifactId>
-                                <version>${ss-codestyle.version}</version>
+                                <artifactId>ss-quality-maven-plugin</artifactId>
+                                <version>${ss.quality.plugin.version}</version>
                             </dependency>
                         </dependencies>
                         <configuration>
@@ -359,8 +359,8 @@
                         <dependencies>
                             <dependency>
                                 <groupId>com.sunnysuperman</groupId>
-                                <artifactId>ss-codestyle</artifactId>
-                                <version>${ss-codestyle.version}</version>
+                                <artifactId>ss-quality-maven-plugin</artifactId>
+                                <version>${ss.quality.plugin.version}</version>
                             </dependency>
                         </dependencies>
                         <configuration>

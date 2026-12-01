@@ -1,10 +1,10 @@
 # ss-quality-maven-plugin
 
-共享 Java 构建质量配置。项目可以保留自己的 Maven 父 POM。扩展在 Maven 生成执行计划前合并默认配置，工具由官方 Maven 插件执行。运行环境为 Java 25 和 Maven 3.10 或更高的 Maven 3 版本。
+共享 Java 构建质量配置。项目可以保留自己的 Maven 父 POM。扩展在 Maven 生成执行计划前合并默认配置，工具由官方 Maven 插件执行。插件支持使用 JDK 17 或更高版本编译和加载，要求 Maven 3.10 或更高的 Maven 3 版本。
 
 ## 安装和引用
 
-在本项目运行 `mvn -DskipTests install`，然后在使用方 POM 的 `build/plugins` 中声明扩展。
+在本项目运行 `mvn install`，然后在使用方 POM 的 `build/plugins` 中声明扩展。Checkstyle、OpenRewrite、Spotless 和 PMD 规则随扩展 JAR 提供。
 
 ```xml
 <plugin>
@@ -37,7 +37,11 @@
 
 `mvn package` 和 `mvn verify` 都会运行默认的自动修复和格式化。YAML 格式化需要 Node.js。编译器与 ECJ 默认使用项目配置的 Java release，缺省为运行 Maven 的 JDK 版本。ECJ 自动检测 Java 源码和 Lombok。
 
-Sonar 项目参数与本机连接参数默认从仓库根目录的 `assets/quality/sonar/project.properties` 和 `assets/quality/sonar/sonar-local.properties` 读取。使用 Maven 参数或环境变量也可提供连接配置。完整检查依赖项目的 Sonar 服务端配置。Eclipse m2e 读取模型时可通过 `m2e.version` 跳过命令行质量工具的默认绑定。
+本项目在 `process-sources` 使用共享 Java 格式化规则整理主源码和测试源码，并在 `verify` 运行 Spotless 和 Checkstyle 检查。可直接运行 `mvn spotless:apply` 格式化源码，或用 `mvn spotless:check` 单独检查格式。
+
+使用方在 JDK 17 至 20 上运行 Checkstyle 12.3.1，在 JDK 21 及以上运行支持 Java 25 新语法的 Checkstyle 14.3.0。两者共用规则。PMD 采用 Maven PMD 默认规则集，允许有说明注释的空 `catch`。ECJ 对覆盖父类方法或实现接口方法时缺少 `@Override` 发出警告，忽略缺少 `serialVersionUID` 的告警。
+
+Sonar 项目参数与本机连接参数默认从仓库根目录的 `assets/quality/sonar/project.properties` 和 `assets/quality/sonar/sonar-local.properties` 读取。使用 Maven 参数或环境变量也可提供连接配置。扫描器默认自动配置所需的 JRE。完整检查依赖项目的 Sonar 服务端配置。Eclipse m2e 读取模型时可通过 `m2e.version` 跳过命令行质量工具的默认绑定。
 
 ## 配置文件
 
@@ -45,7 +49,7 @@ Sonar 项目参数与本机连接参数默认从仓库根目录的 `assets/quali
 
 | 工具 | 主属性 | 其他文件属性 |
 | --- | --- | --- |
-| ECJ | `ss.quality.ecj.preferences`，JDT properties | 默认读取模块的 `assets/quality/eclipse-compiler.properties`。 |
+| ECJ | `ss.quality.ecj.preferences`，JDT properties | 如果存在，读取模块的 `assets/quality/eclipse-compiler.properties`。 |
 | OpenRewrite | `ss.quality.rewrite.preferences`，recipe YAML | `ss.quality.rewrite.preferences.checkstyle` 指定推导代码风格的 Checkstyle XML。 |
 | Checkstyle | `ss.quality.checkstyle.preferences`，规则 XML | `ss.quality.checkstyle.preferences.properties`、`ss.quality.checkstyle.preferences.suppressions`、`ss.quality.checkstyle.preferences.header`。 |
 | PMD | `ss.quality.pmd.preferences`，规则集 XML | `ss.quality.pmd.preferences.excludes` 指定失败排除文件。 |

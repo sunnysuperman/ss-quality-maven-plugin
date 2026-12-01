@@ -11,12 +11,13 @@ PROJECT = Path(__file__).resolve().parents[2]
 GROUP = "com.sunnysuperman"
 
 
-def maven(directory, *arguments):
+def maven(directory, *arguments, expected=0):
     """Run an isolated Maven build and keep its output for assertion failures."""
     command = [os.environ.get("MAVEN_BIN", "mvn"), "-B", *arguments]
     result = subprocess.run(command, cwd=directory, text=True, capture_output=True, check=False)
-    assert result.returncode == 0, result.stdout + result.stderr
-    return result.stdout
+    output = result.stdout + result.stderr
+    assert result.returncode == expected, output
+    return output
 
 
 def model(directory, *flags):
@@ -145,6 +146,7 @@ def verify(directory):
     assert ":check (pmd-verify)" not in output and ":sonar (sonar-verify)" not in output
     verify_file_overrides(child)
     verify_switches(directory, child)
+    verify_bundled_rules(directory)
 
     # Without extension registration, Maven must not add the shared tool bindings.
     parent = directory / "pom.xml"
@@ -155,6 +157,65 @@ def verify(directory):
 
 def prettier(plugins):
     return plugins["spotless-maven-plugin"].find("{*}configuration/{*}yaml/{*}prettier")
+
+
+def verify_bundled_rules(parent):
+    """Run the bundled style assets and analyzer rules in a standalone consumer."""
+    directory = parent / "standalone"
+    source = directory / "src/main/java/fixture"
+    source.mkdir(parents=True)
+    pom = (parent / "pom.xml").read_text(encoding="utf-8")
+    (directory / "pom.xml").write_text(
+        pom.replace("    <packaging>pom</packaging>\n", "")
+        .replace("    <modules><module>child</module></modules>\n", ""),
+        encoding="utf-8",
+    )
+    example = source / "Example.java"
+    example.write_text("""package fixture;
+
+import java.io.Serializable;
+
+public final class Example implements Serializable {
+    public int parse(String value) {
+        if (value == null)
+            return 0;
+        try {
+            return Integer.parseInt(value);
+        } catch (NumberFormatException exception) {
+            // Non-numeric values also use the fallback.
+        }
+        return 0;
+    }
+
+    private final String name = "example";
+
+    public String name() {
+        return name;
+    }
+}
+""", encoding="utf-8")
+    output = maven(directory, "-Dsonar.skip=true", "verify")
+    for goal in ("apply-checkstyle-fixes", "format-apply", "eclipse-warnings", "java-style-check", "pmd-verify"):
+        assert f"({goal})" in output
+    formatted = example.read_text(encoding="utf-8")
+    assert "if (value == null) {" in formatted
+    assert formatted.index("private final String name") < formatted.index("public int parse")
+
+    no_comment = formatted.replace("            // Non-numeric values also use the fallback.\n", "")
+    unused_local = no_comment.replace("int parse(String value) {", "int parse(String value) {\n        int count = 0;")
+    example.write_text(unused_local, encoding="utf-8")
+    output = maven(directory, "pmd:check", expected=1)
+    assert "EmptyCatchBlock" in output and "UnusedLocalVariable" in output, output
+
+    example.write_text(formatted.replace("public String name()", "public String toString()"), encoding="utf-8")
+    output = maven(directory, "antrun:run@eclipse-warnings", expected=1)
+    assert "should be tagged with @Override" in output
+
+    # Interface implementations require the same @Override check as superclass overrides.
+    implements_named = formatted.replace("implements Serializable {", "implements Serializable, Named {")
+    example.write_text(implements_named + "\ninterface Named {\n    String name();\n}\n", encoding="utf-8")
+    output = maven(directory, "antrun:run@eclipse-warnings", expected=1)
+    assert "should be tagged with @Override" in output and "overrides a superinterface method" in output
 
 
 def verify_switches(parent, child):

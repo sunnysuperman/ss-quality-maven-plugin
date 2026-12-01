@@ -62,7 +62,7 @@ public final class QualityLifecycleParticipant extends AbstractMavenLifecyclePar
                 Plugin extension = project.getPlugin(PLUGIN_KEY);
                 if (extension != null && extension.isExtensions() && version.equals(extension.getVersion())
                         && enabled(session, project, "ss.quality.enabled")) {
-                    applyDefaults(session, project, defaults);
+                    applyDefaults(session, project, defaults, version);
                 }
             }
         } catch (IOException | XmlPullParserException exception) {
@@ -70,9 +70,9 @@ public final class QualityLifecycleParticipant extends AbstractMavenLifecyclePar
         }
     }
 
-    private void applyDefaults(MavenSession session, MavenProject project, Model defaults)
+    private void applyDefaults(MavenSession session, MavenProject project, Model defaults, String version)
             throws MavenExecutionException {
-        Model interpolated = interpolateDefaults(session, project, defaults);
+        Model interpolated = interpolateDefaults(session, project, defaults, version);
         Build build = project.getBuild();
         PluginManagement management = build.getPluginManagement();
         if (management == null) {
@@ -114,12 +114,17 @@ public final class QualityLifecycleParticipant extends AbstractMavenLifecyclePar
         interpolated.getProperties().forEach(projectProperties::putIfAbsent);
     }
 
-    private Model interpolateDefaults(MavenSession session, MavenProject project, Model defaults)
+    private Model interpolateDefaults(MavenSession session, MavenProject project, Model defaults, String version)
             throws MavenExecutionException {
         Model context = project.getModel().clone();
         Properties properties = context.getProperties();
+        if (Runtime.version().feature() >= 21) {
+            properties.putIfAbsent("checkstyle.version",
+                    defaults.getProperties().getProperty("checkstyle.java21.version"));
+        }
         defaults.getProperties().forEach(properties::putIfAbsent);
         properties.putIfAbsent(JAVA_RELEASE, javaRelease(session, project));
+        properties.setProperty("ss.quality.plugin.version", version);
         context.setProfiles(defaults.clone().getProfiles());
         preparePreferences(context, session);
         context.getBuild().setPlugins(new ArrayList<>());

@@ -1,0 +1,8 @@
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: com.sunnysuperman.quality.FixViolations
+displayName: Apply the shared Checkstyle rules
+description: Add required control statement braces and order class members.
+recipeList:
+  - org.openrewrite.staticanalysis.NeedBraces
+  - com.sunnysuperman.quality.MemberOrderRecipe
