@@ -1,0 +1,90 @@
+# ss-quality-maven-plugin
+
+共享 Java 构建质量配置。项目可以保留自己的 Maven 父 POM。扩展在 Maven 生成执行计划前合并默认配置，工具由官方 Maven 插件执行。运行环境为 Java 25 和 Maven 3.10 或更高的 Maven 3 版本。
+
+## 安装和引用
+
+在本项目运行 `mvn -DskipTests install`，然后在使用方 POM 的 `build/plugins` 中声明扩展。
+
+```xml
+<plugin>
+    <groupId>com.sunnysuperman</groupId>
+    <artifactId>ss-quality-maven-plugin</artifactId>
+    <version>1.0.0</version>
+    <extensions>true</extensions>
+</plugin>
+```
+
+`<extensions>true</extensions>` 让 Maven 将该插件加载为构建扩展。它在项目模型读取完成后、执行计划生成前注册共享配置和阶段绑定。子项目会继承上述声明，可用 `mvn help:effective-pom` 查看最终采用的插件配置。 [Maven 构建扩展](https://maven.apache.org/guides/mini/guide-using-extensions.html)
+
+`META-INF/sisu/javax.inject.Named` 是 Maven 使用的 Eclipse Sisu 组件索引。索引中的类名让 Maven 找到带有 `@Named` 的 `QualityLifecycleParticipant` 并调用它的生命周期回调。路径和文件名遵循 Sisu 的发现规范。 [Maven 生命周期扩展示例](https://maven.apache.org/examples/maven-3-lifecycle-extensions.html)
+
+## 默认执行
+
+| 工具 | 阶段 | 执行 ID |
+| --- | --- | --- |
+| OpenRewrite 规则解包 | `initialize` | `unpack-checkstyle-for-rewrite` |
+| Sonar 项目与本机配置加载 | `initialize` | `shared-sonar-settings`、`local-sonar-settings` |
+| OpenRewrite | `generate-sources` | `apply-checkstyle-fixes` |
+| Spotless 自动格式化 | `process-sources` | `format-apply` |
+| 编译器 | Maven 默认生命周期 | `default-compile`、`default-testCompile` |
+| AntRun / ECJ | `post-integration-test` | `eclipse-warnings` |
+| Checkstyle | `verify` | `java-style-check` |
+| PMD | `verify` | `pmd-verify` |
+| SpotBugs | `verify` | `spotbugs-verify` |
+| Spotless 检查 | `verify` | `format-check` |
+| Sonar | `verify` | `sonar-verify` |
+
+`mvn package` 和 `mvn verify` 都会运行默认的自动修复和格式化。YAML 格式化需要 Node.js。编译器与 ECJ 默认使用项目配置的 Java release，缺省为运行 Maven 的 JDK 版本。ECJ 自动检测 Java 源码和 Lombok。
+
+Sonar 项目参数与本机连接参数默认从仓库根目录的 `assets/quality/sonar/project.properties` 和 `assets/quality/sonar/sonar-local.properties` 读取。使用 Maven 参数或环境变量也可提供连接配置。完整检查依赖项目的 Sonar 服务端配置。Eclipse m2e 读取模型时可通过 `m2e.version` 跳过命令行质量工具的默认绑定。
+
+## 配置文件
+
+在项目的 `<properties>` 中声明 `ss.quality.<工具>.preferences`，或用 Maven `-D` 临时覆盖。工具需要多个文件时，用 `.preferences.<用途>` 区分。绝对路径可用 `${project.basedir}` 指向当前模块，或用 `${maven.multiModuleProjectDirectory}` 指向仓库根目录。
+
+| 工具 | 主属性 | 其他文件属性 |
+| --- | --- | --- |
+| ECJ | `ss.quality.ecj.preferences`，JDT properties | 默认读取模块的 `assets/quality/eclipse-compiler.properties`。 |
+| OpenRewrite | `ss.quality.rewrite.preferences`，recipe YAML | `ss.quality.rewrite.preferences.checkstyle` 指定推导代码风格的 Checkstyle XML。 |
+| Checkstyle | `ss.quality.checkstyle.preferences`，规则 XML | `ss.quality.checkstyle.preferences.properties`、`ss.quality.checkstyle.preferences.suppressions`、`ss.quality.checkstyle.preferences.header`。 |
+| PMD | `ss.quality.pmd.preferences`，规则集 XML | `ss.quality.pmd.preferences.excludes` 指定失败排除文件。 |
+| SpotBugs | `ss.quality.spotbugs.preferences`，排除过滤器 XML | `ss.quality.spotbugs.preferences.include`、`ss.quality.spotbugs.preferences.baseline`。 |
+| Spotless | `ss.quality.spotless.preferences`，Java Eclipse 格式化 XML | `ss.quality.spotless.preferences.xml`、`ss.quality.spotless.preferences.json`、`ss.quality.spotless.preferences.yaml`。YAML 使用 Prettier 配置文件。 |
+| Sonar | `ss.quality.sonar.preferences`，项目 properties | `ss.quality.sonar.preferences.local` 指定本机连接 properties。 |
+
+## 停用和覆盖
+
+使用 `ss.quality.<工具>.enabled=false` 移除该工具的默认绑定。可通过 Maven `-D` 参数或项目的 `properties` 设置。可用工具名为 `compiler`、`ecj`、`rewrite`、`checkstyle`、`pmd`、`spotbugs`、`spotless`、`sonar`。`ss.quality.enabled=false` 停用扩展提供的全部配置。原生跳过参数保持兼容。关闭共享编译配置后，Maven 保留标准编译生命周期。
+
+例如，运行 `mvn verify -DskipTests -Dss.quality.ecj.enabled=false -Dss.quality.sonar.enabled=false` 可临时停用 ECJ 和 Sonar。命令行 `-D` 优先于 POM 中的单工具设置。用 `mvn help:effective-pom` 核对工具绑定。
+
+例如，可在子项目长期关闭 Sonar、指定自有 ECJ 规则，并覆盖 Checkstyle 规则和执行阶段。
+
+```xml
+<properties>
+    <ss.quality.sonar.enabled>false</ss.quality.sonar.enabled>
+    <ss.quality.ecj.preferences>${project.basedir}/quality/ecj.properties</ss.quality.ecj.preferences>
+    <ss.quality.checkstyle.preferences>quality/checkstyle.xml</ss.quality.checkstyle.preferences>
+</properties>
+<build>
+    <plugins>
+        <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-checkstyle-plugin</artifactId>
+            <executions>
+                <execution>
+                    <id>java-style-check</id>
+                    <phase>test</phase>
+                </execution>
+            </executions>
+        </plugin>
+    </plugins>
+</build>
+```
+
+使用同一个执行 ID 可覆盖参数或阶段。将阶段设为 `none` 可解除该执行的绑定。替换整个配置节点或列表时，在相应节点使用 `combine.self="override"`。
+
+## 集成验证
+
+本地安装插件后运行 `python3 src/it/verify.py`。样例通过 Maven 验证独立项目、子项目继承、配置合并和实际目标执行，可用 `MAVEN_BIN` 指定 Maven 可执行文件。
