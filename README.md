@@ -10,7 +10,7 @@
 <plugin>
     <groupId>com.sunnysuperman</groupId>
     <artifactId>ss-quality-maven-plugin</artifactId>
-    <version>1.0.0</version>
+    <version>1.0.2</version>
     <extensions>true</extensions>
 </plugin>
 ```
@@ -24,7 +24,7 @@
 | 工具 | 阶段 | 执行 ID |
 | --- | --- | --- |
 | OpenRewrite 规则解包 | `initialize` | `unpack-checkstyle-for-rewrite` |
-| Sonar 项目与本机配置加载 | `initialize` | `shared-sonar-settings`、`local-sonar-settings` |
+| Sonar 扫描与连接配置加载 | `initialize` | `sonar-load-settings` |
 | OpenRewrite | `generate-sources` | `apply-checkstyle-fixes` |
 | Spotless 自动格式化 | `process-sources` | `format-apply` |
 | 编译器 | Maven 默认生命周期 | `default-compile`、`default-testCompile` |
@@ -33,6 +33,7 @@
 | PMD | `verify` | `pmd-verify` |
 | SpotBugs | `verify` | `spotbugs-verify` |
 | Spotless 检查 | `verify` | `format-check` |
+| SonarQube 门禁和规则集同步（有策略文件时） | `verify` | `sonar-configure` |
 | Sonar | `verify` | `sonar-verify` |
 
 `mvn package` 和 `mvn verify` 都会运行默认的自动修复和格式化。YAML 格式化需要 Node.js。编译器与 ECJ 默认使用项目配置的 Java release，缺省为运行 Maven 的 JDK 版本。ECJ 自动检测 Java 源码和 Lombok。
@@ -41,7 +42,30 @@
 
 使用方在 JDK 17 至 20 上运行 Checkstyle 12.3.1，在 JDK 21 及以上运行支持 Java 25 新语法的 Checkstyle 14.3.0。两者共用规则。PMD 采用 Maven PMD 默认规则集，允许有说明注释的空 `catch`。ECJ 对覆盖父类方法或实现接口方法时缺少 `@Override` 发出警告，忽略缺少 `serialVersionUID` 的告警。
 
-Sonar 项目参数与本机连接参数默认从仓库根目录的 `assets/quality/sonar/project.properties` 和 `assets/quality/sonar/sonar-local.properties` 读取。使用 Maven 参数或环境变量也可提供连接配置。扫描器默认自动配置所需的 JRE。完整检查依赖项目的 Sonar 服务端配置。Eclipse m2e 读取模型时可通过 `m2e.version` 跳过命令行质量工具的默认绑定。
+`ss.quality.sonar.preferences` 指向 Sonar 配置目录，默认是 Maven 根目录下的 `ss-quality/sonar`。插件依次加载 `sonar.properties`、`project.properties`、`sonar-local.properties`、`project-local.properties`，后加载的文件覆盖同名属性。缺少的文件会跳过。项目可提交 `sonar.properties.example` 供手动复制，并忽略实际配置文件。连接参数也可通过 `SONAR_HOST_URL` 和 `SONAR_TOKEN` 提供。扫描器默认自动配置所需的 JRE。Eclipse m2e 读取模型时可通过 `m2e.version` 跳过命令行质量工具的默认绑定。
+
+## 同步 SonarQube 项目策略
+
+`sonar-configure` 默认使用 `auto` 模式。当配置目录包含 `quality-gate.json` 时，`mvn clean verify` 在 Sonar 扫描前同步门禁和规则集。JSON 的 `conditions` 包含完整门禁条件，`javaProfile` 指定要绑定的现有 Java 质量规则集。没有该文件时，扫描直接使用服务端绑定。
+
+```json
+{
+  "name": "Example Full Code",
+  "javaProfile": "Sonar way comprehensive",
+  "conditions": [{"metric": "violations", "op": "GT", "error": "0"}]
+}
+```
+
+自动同步优先使用 `SONAR_ADMIN_TOKEN`，也可以使用已有的 SonarQube 令牌。服务端有差异时，令牌须具备相应的配置权限，同步失败会中止构建。重复执行仅提交差异。
+
+```bash
+mvn clean verify
+mvn ss-quality:sonar-configure -Dss.quality.sonar.sync=check
+```
+
+`check` 只读检查项目绑定和门禁条件，发现差异时返回失败。`apply` 可显式管理门禁，须提供 `SONAR_ADMIN_TOKEN`。`off` 关闭同步，`-Dsonar.skip=true` 同时跳过同步和扫描。直接执行 `ss-quality:sonar-configure` 可单独同步或核对策略。
+
+自动模式修改服务器默认门禁或其他项目也在使用的自定义门禁条件时，要求策略文件中的 `managedByProjectKey` 等于当前项目键。共享门禁可通过此字段指定唯一的管理项目。项目仍可绑定条件已经一致的共享门禁。
 
 ## 配置文件
 
@@ -55,7 +79,7 @@ Sonar 项目参数与本机连接参数默认从仓库根目录的 `assets/quali
 | PMD | `ss.quality.pmd.preferences`，规则集 XML | `ss.quality.pmd.preferences.excludes` 指定失败排除文件。 |
 | SpotBugs | `ss.quality.spotbugs.preferences`，排除过滤器 XML | `ss.quality.spotbugs.preferences.include`、`ss.quality.spotbugs.preferences.baseline`。 |
 | Spotless | `ss.quality.spotless.preferences`，Java Eclipse 格式化 XML | `ss.quality.spotless.preferences.xml`、`ss.quality.spotless.preferences.json`、`ss.quality.spotless.preferences.yaml`。YAML 使用 Prettier 配置文件。 |
-| Sonar | `ss.quality.sonar.preferences`，项目 properties | `ss.quality.sonar.preferences.local` 指定本机连接 properties。 |
+| Sonar | `ss.quality.sonar.preferences`，Sonar 配置目录 | 目录中的 `quality-gate.json` 定义要同步的门禁和 Java 规则集。 |
 
 ## 停用和覆盖
 
@@ -88,7 +112,3 @@ Sonar 项目参数与本机连接参数默认从仓库根目录的 `assets/quali
 ```
 
 使用同一个执行 ID 可覆盖参数或阶段。将阶段设为 `none` 可解除该执行的绑定。替换整个配置节点或列表时，在相应节点使用 `combine.self="override"`。
-
-## 集成验证
-
-本地安装插件后运行 `python3 src/it/verify.py`。样例通过 Maven 验证独立项目、子项目继承、配置合并和实际目标执行，可用 `MAVEN_BIN` 指定 Maven 可执行文件。

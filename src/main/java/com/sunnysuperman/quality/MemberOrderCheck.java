@@ -52,49 +52,24 @@ public class MemberOrderCheck extends AbstractCheck {
         return getDefaultTokens();
     }
 
-    private static final class Member {
+    private record Member(DetailAST ast, int rank, int visibility, int accessorOrder) {
         private static final int PUBLIC = 0;
         private static final int PROTECTED = 1;
         private static final int PACKAGE = 2;
         private static final int PRIVATE = 3;
 
-        private final DetailAST ast;
-        private final int rank;
-        private final int visibility;
-        private final int accessorOrder;
-
-        private Member(DetailAST ast, int rank, int visibility, int accessorOrder) {
-            this.ast = ast;
-            this.rank = rank;
-            this.visibility = visibility;
-            this.accessorOrder = accessorOrder;
-        }
-
         private static Member from(DetailAST ast, DetailAST owner) {
-            switch (ast.getType()) {
-            case TokenTypes.VARIABLE_DEF:
-            case TokenTypes.ENUM_CONSTANT_DEF:
-                return fromField(ast, owner);
-            case TokenTypes.STATIC_INIT:
-                return new Member(ast, 3, PACKAGE, 0);
-            case TokenTypes.INSTANCE_INIT:
-                return new Member(ast, 4, PACKAGE, 0);
-            case TokenTypes.CTOR_DEF:
-            case TokenTypes.COMPACT_CTOR_DEF:
-                return new Member(ast, 5, visibility(ast, owner), 0);
-            case TokenTypes.METHOD_DEF:
-                return fromMethod(ast, owner);
-            case TokenTypes.ANNOTATION_FIELD_DEF:
-                return new Member(ast, 7, PUBLIC, 0);
-            case TokenTypes.CLASS_DEF:
-            case TokenTypes.INTERFACE_DEF:
-            case TokenTypes.ENUM_DEF:
-            case TokenTypes.ANNOTATION_DEF:
-            case TokenTypes.RECORD_DEF:
-                return new Member(ast, 8, visibility(ast, owner), 0);
-            default:
-                return null;
-            }
+            return switch (ast.getType()) {
+            case TokenTypes.VARIABLE_DEF, TokenTypes.ENUM_CONSTANT_DEF -> fromField(ast, owner);
+            case TokenTypes.STATIC_INIT -> new Member(ast, 3, PACKAGE, 0);
+            case TokenTypes.INSTANCE_INIT -> new Member(ast, 4, PACKAGE, 0);
+            case TokenTypes.CTOR_DEF, TokenTypes.COMPACT_CTOR_DEF -> new Member(ast, 5, visibility(ast, owner), 0);
+            case TokenTypes.METHOD_DEF -> fromMethod(ast, owner);
+            case TokenTypes.ANNOTATION_FIELD_DEF -> new Member(ast, 7, PUBLIC, 0);
+            case TokenTypes.CLASS_DEF, TokenTypes.INTERFACE_DEF, TokenTypes.ENUM_DEF, TokenTypes.ANNOTATION_DEF, TokenTypes.RECORD_DEF -> new Member(
+                    ast, 8, visibility(ast, owner), 0);
+            default -> null;
+            };
         }
 
         private static Member fromField(DetailAST ast, DetailAST owner) {
@@ -186,22 +161,6 @@ public class MemberOrderCheck extends AbstractCheck {
 
         private static boolean hasUppercaseSuffix(String name, int prefixLength) {
             return name.length() > prefixLength && Character.isUpperCase(name.charAt(prefixLength));
-        }
-
-        private DetailAST ast() {
-            return ast;
-        }
-
-        private int rank() {
-            return rank;
-        }
-
-        private int visibility() {
-            return visibility;
-        }
-
-        private int accessorOrder() {
-            return accessorOrder;
         }
     }
 }
