@@ -301,6 +301,7 @@
                                 <ruleset>${ss.quality.pmd.preferences}</ruleset>
                             </rulesets>
                             <excludeFromFailureFile>${ss.quality.pmd.preferences.excludes}</excludeFromFailureFile>
+                            <includeTests>true</includeTests>
                             <failOnViolation>true</failOnViolation>
                             <printFailingErrors>true</printFailingErrors>
                         </configuration>
@@ -327,7 +328,8 @@
                         <version>${spotbugs-maven-plugin.version}</version>
                         <configuration>
                             <effort>Max</effort>
-                            <threshold>High</threshold>
+                            <threshold>Medium</threshold>
+                            <includeTests>true</includeTests>
                             <failOnError>true</failOnError>
                             <excludeFilterFile>${ss.quality.spotbugs.preferences}</excludeFilterFile>
                             <includeFilterFile>${ss.quality.spotbugs.preferences.include}</includeFilterFile>
