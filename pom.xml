@@ -4,7 +4,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>com.sunnysuperman</groupId>
     <artifactId>ss-quality-maven-plugin</artifactId>
-    <version>1.0.3</version>
+    <version>1.0.5</version>
     <packaging>maven-plugin</packaging>
     <name>ss-quality-maven-plugin</name>
     <description>Shared lifecycle bindings and defaults for Java build quality</description>

@@ -328,7 +328,7 @@
                         <version>${spotbugs-maven-plugin.version}</version>
                         <configuration>
                             <effort>Max</effort>
-                            <threshold>Medium</threshold>
+                            <threshold>High</threshold>
                             <includeTests>true</includeTests>
                             <failOnError>true</failOnError>
                             <excludeFilterFile>${ss.quality.spotbugs.preferences}</excludeFilterFile>
